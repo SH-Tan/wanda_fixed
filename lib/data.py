@@ -5,6 +5,8 @@ import random
 import torch
 from datasets import load_dataset
 
+
+
 # Set seed for reproducibility
 def set_seed(seed):
     np.random.seed(seed)
@@ -37,32 +39,71 @@ def get_wikitext2(nsamples, seed, seqlen, tokenizer):
         trainloader.append((inp, tar))
     return trainloader, testenc
 
+
 # Load and process c4 dataset
 def get_c4(nsamples, seed, seqlen, tokenizer):
-    # Load train and validation datasets
-    traindata = load_dataset('allenai/c4', 'allenai--c4', data_files={'train': 'en/c4-train.00000-of-01024.json.gz'}, split='train')
-    valdata = load_dataset('allenai/c4', 'allenai--c4', data_files={'validation': 'en/c4-validation.00000-of-00008.json.gz'}, split='validation')
-
-    # Generate samples from training set
     random.seed(seed)
-    trainloader = []
-    for _ in range(nsamples):
-        while True:
-            i = random.randint(0, len(traindata) - 1)
-            trainenc = tokenizer(traindata[i]['text'], return_tensors='pt')
-            if trainenc.input_ids.shape[1] > seqlen:
-                break
-        i = random.randint(0, trainenc.input_ids.shape[1] - seqlen - 1)
-        j = i + seqlen
-        inp = trainenc.input_ids[:, i:j]
-        tar = inp.clone()
-        tar[:, :-1] = -100
-        trainloader.append((inp, tar))
 
-    # Prepare validation dataset
-    valenc = tokenizer(' '.join(valdata[:1100]['text']), return_tensors='pt')
+    train_stream = load_dataset(
+        'allenai/c4',
+        'en',
+        split='train',
+        streaming=True
+    )
+
+    val_stream = load_dataset(
+        'allenai/c4',
+        'en',
+        split='validation',
+        streaming=True
+    )
+
+    # ------------------------
+    # Build training samples
+    # ------------------------
+    trainloader = []
+    buffer = ""
+
+    for example in train_stream:
+        text = example['text'].strip()
+        if len(text) < 50:
+            continue
+
+        buffer += " " + text
+
+        # tokenize buffer
+        enc = tokenizer(buffer, return_tensors='pt')
+        input_ids = enc.input_ids
+
+        # keep extracting chunks
+        while input_ids.shape[1] >= seqlen and len(trainloader) < nsamples:
+            inp = input_ids[:, :seqlen]
+            tar = inp.clone()
+            tar[:, :-1] = -100
+
+            trainloader.append((inp, tar))
+
+            input_ids = input_ids[:, seqlen:]
+            buffer = tokenizer.decode(input_ids[0], skip_special_tokens=True)
+
+        if len(trainloader) >= nsamples:
+            break
+
+    # ------------------------
+    # Build validation set
+    # ------------------------
+    val_texts = []
+    for i, example in enumerate(val_stream):
+        text = example['text'].strip()
+        if len(text) > 0:
+            val_texts.append(text)
+        if len(val_texts) >= 1100:
+            break
+
+    valenc = tokenizer(" ".join(val_texts), return_tensors='pt')
     valenc = valenc.input_ids[:, :(256 * seqlen)]
     valenc = TokenizerWrapper(valenc)
+
     return trainloader, valenc
 
 # Function to select the appropriate loader based on dataset name

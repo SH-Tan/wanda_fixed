@@ -8,6 +8,9 @@ from importlib.metadata import version
 from lib.prune import prune_wanda, prune_magnitude, prune_sparsegpt, prune_ablate, check_sparsity, find_layers
 from lib.eval import eval_ppl, eval_zero_shot
 
+from huggingface_hub import login
+login()
+
 print('torch', version('torch'))
 print('transformers', version('transformers'))
 print('accelerate', version('accelerate'))
@@ -16,7 +19,7 @@ print('# of gpus: ', torch.cuda.device_count())
 def get_llm(model_name, cache_dir="llm_weights"):
     model = AutoModelForCausalLM.from_pretrained(
         model_name, 
-        torch_dtype=torch.float16, 
+        dtype=torch.float16, 
         cache_dir=cache_dir, 
         low_cpu_mem_usage=True, 
         device_map="auto"
@@ -62,6 +65,8 @@ def main():
     if "30b" in args.model or "65b" in args.model: # for 30b and 65b we use device_map to load onto multiple A6000 GPUs, thus the processing here.
         device = model.hf_device_map["lm_head"]
     print("use device ", device)
+    
+    model.to(device)
 
     if args.sparsity_ratio != 0:
         print("pruning starts")
