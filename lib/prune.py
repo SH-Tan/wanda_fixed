@@ -76,8 +76,8 @@ def prepare_calibration_input(model, dataloader, device):
         def forward(self, inp, **kwargs):
             inps[cache['i']] = inp
             cache['i'] += 1
-            cache['attention_mask'] = kwargs['attention_mask']
-            cache['position_ids'] = kwargs['position_ids']
+            cache['attention_mask'] = kwargs.get('attention_mask', None)
+            cache['position_ids'] = kwargs.get('position_ids', None)
             raise ValueError
     layers[0] = Catcher(layers[0])
     for batch in dataloader:
@@ -133,6 +133,8 @@ def prune_wanda(args, model, tokenizer, device=torch.device("cuda:0"), prune_n=0
     print("dataset loading complete")
     with torch.no_grad():
         inps, outs, attention_mask, position_ids = prepare_calibration_input(model, dataloader, device)
+        
+    print(inps is None, outs is None, attention_mask is None, position_ids is None)
 
     layers = model.model.layers
     for i in range(len(layers)):
@@ -155,9 +157,20 @@ def prune_wanda(args, model, tokenizer, device=torch.device("cuda:0"), prune_n=0
         handles = []
         for name in wrapped_layers:
             handles.append(subset[name].register_forward_hook(add_batch(name)))
+            
         for j in range(args.nsamples):
             with torch.no_grad():
-                outs[j] = layer(inps[j].unsqueeze(0), attention_mask=attention_mask, position_ids=position_ids)[0]
+                # ✅ compute RoPE correctly
+                cos, sin = model.model.rotary_emb(inps[j].unsqueeze(0), position_ids)
+
+                # ✅ ONLY run the current layer
+                outs[j] = layer(
+                    inps[j].unsqueeze(0),
+                    attention_mask=attention_mask,
+                    position_ids=position_ids,
+                    position_embeddings=(cos, sin)
+                )[0]
+                
         for h in handles:
             h.remove()
 
@@ -203,7 +216,17 @@ def prune_wanda(args, model, tokenizer, device=torch.device("cuda:0"), prune_n=0
 
         for j in range(args.nsamples):
             with torch.no_grad():
-                outs[j] = layer(inps[j].unsqueeze(0), attention_mask=attention_mask, position_ids=position_ids)[0]
+                # ✅ compute RoPE correctly
+                cos, sin = model.model.rotary_emb(inps[j].unsqueeze(0), position_ids)
+
+                # ✅ ONLY run the current layer
+                outs[j] = layer(
+                    inps[j].unsqueeze(0),
+                    attention_mask=attention_mask,
+                    position_ids=position_ids,
+                    position_embeddings=(cos, sin)
+                )[0]
+                
         inps, outs = outs, inps
 
     model.config.use_cache = use_cache 
@@ -277,7 +300,17 @@ def prune_sparsegpt(args, model, tokenizer, dev, prune_n=0, prune_m=0):
             handles.append(subset[name].register_forward_hook(add_batch(name)))
 
         for j in range(args.nsamples):
-            outs[j] = layer(inps[j].unsqueeze(0), attention_mask=attention_mask, position_ids=position_ids)[0]
+            with torch.no_grad():
+                # ✅ compute RoPE correctly
+                cos, sin = model.model.rotary_emb(inps[j].unsqueeze(0), position_ids)
+
+                # ✅ ONLY run the current layer
+                outs[j] = layer(
+                    inps[j].unsqueeze(0),
+                    attention_mask=attention_mask,
+                    position_ids=position_ids,
+                    position_embeddings=(cos, sin)
+                )[0]
         for h in handles:
             h.remove()
 
@@ -289,7 +322,17 @@ def prune_sparsegpt(args, model, tokenizer, dev, prune_n=0, prune_m=0):
             gpts[name].free()
 
         for j in range(args.nsamples):
-            outs[j] = layer(inps[j].unsqueeze(0), attention_mask=attention_mask, position_ids=position_ids)[0]
+            with torch.no_grad():
+                # ✅ compute RoPE correctly
+                cos, sin = model.model.rotary_emb(inps[j].unsqueeze(0), position_ids)
+
+                # ✅ ONLY run the current layer
+                outs[j] = layer(
+                    inps[j].unsqueeze(0),
+                    attention_mask=attention_mask,
+                    position_ids=position_ids,
+                    position_embeddings=(cos, sin)
+                )[0]
 
         layers[i] = layer 
         torch.cuda.empty_cache()

@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Set common variables
-model="decapoda-research/llama-7b-hf"
+model="meta-llama/Llama-2-7b-hf"
 sparsity_ratio=0.5
 cuda_device=0
 

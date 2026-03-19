@@ -159,11 +159,27 @@ def prune_wanda(args, model, tokenizer, device=torch.device("cuda:0"), prune_n=0
     
         for j in range(args.nsamples):
             with torch.no_grad():
-                outputs = model.model(
-                    inputs_embeds=inps[j].unsqueeze(0),
-                    attention_mask=attention_mask
-                )
-                outs[j] = outputs.last_hidden_state
+                h = inps[j].unsqueeze(0)
+
+                # Get position_ids
+                seq_len = h.shape[1]
+                position_ids = torch.arange(seq_len, device=h.device).unsqueeze(0)
+
+                # Get attention mask (make sure it's correct shape!)
+                attn_mask = attention_mask
+
+                # Prepare RoPE embeddings using model helper
+                position_embeddings = model.model.rotary_emb(h, seq_len)
+
+                for layer in model.model.layers:
+                    h = layer(
+                        h,
+                        attention_mask=attn_mask,
+                        position_ids=position_ids,
+                        position_embeddings=position_embeddings  # 🔑 THIS FIXES YOUR ERROR
+                    )[0]
+
+                outs[j] = h
                 
         for h in handles:
             h.remove()
@@ -210,11 +226,27 @@ def prune_wanda(args, model, tokenizer, device=torch.device("cuda:0"), prune_n=0
 
         for j in range(args.nsamples):
             with torch.no_grad():
-                outputs = model.model(
-                    inputs_embeds=inps[j].unsqueeze(0),
-                    attention_mask=attention_mask
-                )
-                outs[j] = outputs.last_hidden_state
+                h = inps[j].unsqueeze(0)
+
+                # Get position_ids
+                seq_len = h.shape[1]
+                position_ids = torch.arange(seq_len, device=h.device).unsqueeze(0)
+
+                # Get attention mask (make sure it's correct shape!)
+                attn_mask = attention_mask
+
+                # Prepare RoPE embeddings using model helper
+                position_embeddings = model.model.rotary_emb(h, seq_len)
+
+                for layer in model.model.layers:
+                    h = layer(
+                        h,
+                        attention_mask=attn_mask,
+                        position_ids=position_ids,
+                        position_embeddings=position_embeddings  # 🔑 THIS FIXES YOUR ERROR
+                    )[0]
+
+                outs[j] = h
                 
         inps, outs = outs, inps
 
@@ -290,11 +322,27 @@ def prune_sparsegpt(args, model, tokenizer, dev, prune_n=0, prune_m=0):
 
         for j in range(args.nsamples):
             with torch.no_grad():
-                outputs = model.model(
-                    inputs_embeds=inps[j].unsqueeze(0),
-                    attention_mask=attention_mask
-                )
-                outs[j] = outputs.last_hidden_state
+                h = inps[j].unsqueeze(0)
+
+                # Get position_ids
+                seq_len = h.shape[1]
+                position_ids = torch.arange(seq_len, device=h.device).unsqueeze(0)
+
+                # Get attention mask (make sure it's correct shape!)
+                attn_mask = attention_mask
+
+                # Prepare RoPE embeddings using model helper
+                position_embeddings = model.model.rotary_emb(h, seq_len)
+
+                for layer in model.model.layers:
+                    h = layer(
+                        h,
+                        attention_mask=attn_mask,
+                        position_ids=position_ids,
+                        position_embeddings=position_embeddings  # 🔑 THIS FIXES YOUR ERROR
+                    )[0]
+
+                outs[j] = h
         for h in handles:
             h.remove()
 
@@ -307,11 +355,27 @@ def prune_sparsegpt(args, model, tokenizer, dev, prune_n=0, prune_m=0):
 
         for j in range(args.nsamples):
             with torch.no_grad():
-                outputs = model.model(
-                    inputs_embeds=inps[j].unsqueeze(0),
-                    attention_mask=attention_mask
-                )
-                outs[j] = outputs.last_hidden_state
+                h = inps[j].unsqueeze(0)
+
+                # Get position_ids
+                seq_len = h.shape[1]
+                position_ids = torch.arange(seq_len, device=h.device).unsqueeze(0)
+
+                # Get attention mask (make sure it's correct shape!)
+                attn_mask = attention_mask
+
+                # Prepare RoPE embeddings using model helper
+                position_embeddings = model.model.rotary_emb(h, seq_len)
+
+                for layer in model.model.layers:
+                    h = layer(
+                        h,
+                        attention_mask=attn_mask,
+                        position_ids=position_ids,
+                        position_embeddings=position_embeddings  # 🔑 THIS FIXES YOUR ERROR
+                    )[0]
+
+                outs[j] = h
                 
 
         layers[i] = layer 

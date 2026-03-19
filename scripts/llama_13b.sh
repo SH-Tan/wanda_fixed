@@ -1,9 +1,10 @@
 #!/bin/bash
 
 # Set common variables
-model="decapoda-research/llama-13b-hf"
+model="meta-llama/Llama-2-13b-hf"
 sparsity_ratio=0.5
 cuda_device=0
+# cuda_device=$(nvidia-smi --query-gpu=index --format=csv,noheader | paste -sd "," -)
 
 # Set CUDA device visibility
 export CUDA_VISIBLE_DEVICES=$cuda_device

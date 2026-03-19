@@ -61,12 +61,15 @@ def main():
     model.eval()
     tokenizer = AutoTokenizer.from_pretrained(args.model, use_fast=False)
 
+    print(model.hf_device_map)
+    
     device = torch.device("cuda:0")
     if "30b" in args.model or "65b" in args.model: # for 30b and 65b we use device_map to load onto multiple A6000 GPUs, thus the processing here.
-        device = model.hf_device_map["lm_head"]
+        # device = model.hf_device_map["lm_head"]
+        device = next(iter(model.hf_device_map.values()))
     print("use device ", device)
     
-    model.to(device)
+    # model.to(device)
 
     if args.sparsity_ratio != 0:
         print("pruning starts")
