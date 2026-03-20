@@ -2,7 +2,7 @@
 
 # Set common variables
 model="meta-llama/Llama-2-7b-hf"
-sparsity_ratio=0.5
+sparsity_ratio=0.
 cuda_device=0
 
 # Set CUDA device visibility

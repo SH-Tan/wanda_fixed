@@ -8,6 +8,7 @@ from importlib.metadata import version
 from lib.prune import prune_wanda, prune_magnitude, prune_sparsegpt, prune_ablate, check_sparsity, find_layers
 from lib.eval import eval_ppl, eval_zero_shot
 
+
 from huggingface_hub import login
 login()
 
@@ -24,6 +25,12 @@ def get_llm(model_name, cache_dir="llm_weights"):
         low_cpu_mem_usage=True, 
         device_map="auto"
     )
+    
+    if hasattr(model, 'hf_device_map'):
+        print(model.hf_device_map)
+    else:
+        # The device map is handled by accelerate under the hood
+        print("Model loaded with device_map, but hf_device_map not directly accessible")
 
     model.seqlen = model.config.max_position_embeddings 
     return model
@@ -61,7 +68,7 @@ def main():
     model.eval()
     tokenizer = AutoTokenizer.from_pretrained(args.model, use_fast=False)
 
-    print(model.hf_device_map)
+    # print(model.hf_device_map)
     
     device = torch.device("cuda:0")
     if "30b" in args.model or "65b" in args.model: # for 30b and 65b we use device_map to load onto multiple A6000 GPUs, thus the processing here.
@@ -94,7 +101,7 @@ def main():
     if not os.path.exists(args.save):
         os.makedirs(args.save)
     save_filepath = os.path.join(args.save, f"log_{args.prune_method}.txt")
-    with open(save_filepath, "w") as f:
+    with open(save_filepath, "a+") as f:
         print("method\tactual_sparsity\tppl_test", file=f, flush=True)
         print(f"{args.prune_method}\t{sparsity_ratio:.4f}\t{ppl_test:.4f}", file=f, flush=True)
 
@@ -103,12 +110,13 @@ def main():
         if "30b" in args.model or "65b" in args.model or "70b" in args.model:
             accelerate=True
 
-        task_list = ["boolq", "rte","hellaswag","winogrande", "arc_easy","arc_challenge", "openbookqa"]
+        task_list=["hellaswag","winogrande","openbookqa","arc_easy"]
         num_shot = 0
-        results = eval_zero_shot(args.model, model, tokenizer, task_list, num_shot, accelerate)
-        print("********************************")
-        print("zero_shot evaluation results")
-        print(results)
+        results = eval_zero_shot(args.model, model, tokenizer, task_list, num_shot, accelerate, "cuda:0")
+        with open(save_filepath, "a+") as f:
+            print("\n********************************\n", file=f, flush=True)
+            print("\nzero_shot evaluation results\n\n", file=f, flush=True)
+            print(results, file=f, flush=True)
 
     if args.save_model:
         model.save_pretrained(args.save_model)
